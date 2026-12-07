@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LogiTics — Analizador de apps y enlaces fraudulentos</title>
+<style>
+  :root{
+    --bg:#0b1220; --panel:#121c2e; --panel2:#18253a; --line:#24334d;
+    --text:#e8eef8; --muted:#93a4bd; --teal:#2dd4bf; --amber:#f59e0b;
+    --red:#ef4444; --green:#22c55e;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+       background:var(--bg);color:var(--text);line-height:1.6}
+  header{padding:18px 24px;border-bottom:1px solid var(--line);display:flex;
+         align-items:center;gap:10px;position:sticky;top:0;
+         background:rgba(11,18,32,.92);backdrop-filter:blur(8px);z-index:10}
+  .logo{width:30px;height:30px;border-radius:8px;
+        background:linear-gradient(135deg,var(--teal),#2563eb);flex:none}
+  header strong{font-size:1.05rem;letter-spacing:.2px}
+  main{max-width:920px;margin:0 auto;padding:40px 20px 80px}
+  h1{font-size:clamp(1.7rem,4vw,2.5rem);line-height:1.2;margin:0 0 12px}
+  .lead{color:var(--muted);font-size:1.05rem;margin-bottom:28px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px}
+  label{display:block;font-weight:600;margin-bottom:8px;font-size:.95rem}
+  textarea{width:100%;min-height:130px;resize:vertical;background:var(--panel2);
+           border:1px solid var(--line);border-radius:12px;color:var(--text);
+           padding:14px;font-family:inherit;font-size:1rem}
+  textarea:focus,select:focus{outline:2px solid var(--teal);outline-offset:1px}
+  .row{display:flex;gap:12px;flex-wrap:wrap;margin-top:16px;align-items:center}
+  select{background:var(--panel2);border:1px solid var(--line);color:var(--text);
+         padding:11px 12px;border-radius:10px;font-size:.95rem}
+  button{background:var(--teal);color:#062a26;border:0;padding:12px 22px;
+         border-radius:10px;font-weight:700;font-size:1rem;cursor:pointer}
+  button:hover{filter:brightness(1.08)}
+  button.ghost{background:transparent;color:var(--muted);border:1px solid var(--line);
+               font-weight:600}
+  #resultado{margin-top:26px;display:none}
+  .score{display:flex;align-items:center;gap:16px;margin-bottom:16px;flex-wrap:wrap}
+  .badge{padding:6px 14px;border-radius:999px;font-weight:700;font-size:.9rem}
+  .bajo{background:rgba(34,197,94,.15);color:var(--green);border:1px solid rgba(34,197,94,.4)}
+  .medio{background:rgba(245,158,11,.15);color:var(--amber);border:1px solid rgba(245,158,11,.4)}
+  .alto{background:rgba(239,68,68,.15);color:var(--red);border:1px solid rgba(239,68,68,.45)}
+  ul.hallazgos{list-style:none;padding:0;margin:0}
+  ul.hallazgos li{background:var(--panel2);border-left:3px solid var(--line);
+                  padding:10px 14px;border-radius:8px;margin-bottom:8px;font-size:.95rem}
+  ul.hallazgos li.riesgo{border-left-color:var(--red)}
+  ul.hallazgos li.aviso{border-left-color:var(--amber)}
+  ul.hallazgos li.ok{border-left-color:var(--green)}
+  .leyes{margin-top:10px;padding-top:10px;border-top:1px dashed var(--line);
+         font-size:.85rem;color:var(--muted)}
+  .leyes strong{color:var(--text);font-weight:600;display:block;margin-bottom:4px}
+  .leyes ul{margin:0;padding-left:18px}
+  .leyes li{margin-bottom:3px}
+  .recomendacion{margin-top:16px;padding:14px 16px;border-radius:12px;
+                 background:var(--panel2);font-size:.95rem}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+        gap:14px;margin-top:34px}
+  .mini{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+  .mini h3{margin:0 0 6px;font-size:1rem}
+  .mini p{margin:0;color:var(--muted);font-size:.9rem}
+  footer{border-top:1px solid var(--line);padding:22px;text-align:center;
+         color:var(--muted);font-size:.82rem}
+  .zona{margin-top:34px;background:var(--panel);border:1px solid var(--line);
+        border-radius:16px;padding:22px}
+  .zona h2{margin:0 0 6px;font-size:1.15rem}
+  .zona .sub{color:var(--muted);font-size:.9rem;margin:0 0 16px}
+  .drop{border:2px dashed var(--line);border-radius:14px;padding:30px 20px;
+        text-align:center;cursor:pointer;transition:.2s;background:var(--panel2)}
+  .drop:hover,.drop.activo{border-color:var(--teal);background:#1b2a42}
+  .drop strong{display:block;font-size:1rem;margin-bottom:4px}
+  .drop span{color:var(--muted);font-size:.88rem}
+  .datos{background:var(--panel2);border-radius:12px;padding:14px 16px;
+         font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.82rem;
+         word-break:break-all;margin-top:18px;color:var(--muted)}
+  .datos b{color:var(--text);font-weight:600}
+  .vista{margin-top:16px;display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}
+  .vista img{max-width:260px;border-radius:12px;border:1px solid var(--line)}
+  .vista .lado{flex:1;min-width:260px}
+  .barra{height:8px;background:var(--panel2);border-radius:999px;overflow:hidden;
+         margin:10px 0 4px}
+  .barra i{display:block;height:100%;width:0;background:var(--teal);transition:width .2s}
+</style>
+</head>
+<body>
+
+<header><div class="logo"></div><strong>LogiTics</strong></header>
+
+<main>
+  <h1>Detector de fraude digital</h1>
+  <p class="lead">Esta aplicación se desarrolló para detectar aplicaciones, páginas web, textos e imágenes fraudulentas.</p>
+
+  <section class="card">
+    <label for="entrada">Contenido a analizar</label>
+    <textarea id="entrada" placeholder="Pega aquí tu link"></textarea>
+
+    <div class="row">
+      <select id="tipo">
+        <option value="auto">Detectar automáticamente</option>
+        <option value="enlace">Es un enlace</option>
+        <option value="app">Es una app</option>
+        <option value="mensaje">Es un mensaje</option>
+      </select>
+      <button id="btnAnalizar">Analizar</button>
+      <button class="ghost" id="btnLimpiar">Limpiar</button>
+    </div>
+
+    <div id="resultado" aria-live="polite"></div>
+  </section>
+
+  <section class="zona">
+    <h2>Sube una captura del anuncio</h2>
+    <p class="sub">Se leerá el texto de la imagen para analizarlo.</p>
+
+    <div class="drop" id="dropImg">
+      <strong>Pon la captura aquí</strong>
+      <span>Que tu archivo sea de máx. 10 MB</span>
+      <input type="file" id="img" accept="image/*" hidden>
+    </div>
+
+    <div id="resImg" aria-live="polite"></div>
+  </section>
+
+  <section class="zona">
+    <h2>¿Prefieres revisar un archivo?</h2>
+
+    <div class="drop" id="drop">
+      <strong>Pon tu archivo aquí</strong>
+      <span>Que tu archivo sea de máx. 100 MB</span>
+      <input type="file" id="archivo" accept=".apk,.zip,.html,.htm,.js,.txt" hidden>
+    </div>
+
+    <div id="resArchivo" aria-live="polite"></div>
+  </section>
+</main>
+
+<footer>Esta página fue realizada por LogiTics.</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  var PAIS = "MX";
+
+  var LEYES = {
+    fraude:     { norma: "Art. 386 Código Penal Federal", texto: "Fraude: obtener un beneficio indebido engañando a otra persona, incluido por medios informáticos." },
+    identidad:  { norma: "Art. 386 bis Código Penal Federal", texto: "Uso indebido de identidad de una persona o institución para cometer fraude." },
+    acceso:     { norma: "Art. 211 bis 1 Código Penal Federal", texto: "Acceso ilícito a sistemas y equipos de informática sin autorización." },
+    malware:    { norma: "Art. 211 bis 2 Código Penal Federal", texto: "Modificar, destruir o provocar pérdida de información en sistemas informáticos." },
+    consumidor: { norma: "Art. 32 Ley Federal de Protección al Consumidor", texto: "Prohíbe la información o publicidad engañosa sobre bienes y servicios." },
+    datos:      { norma: "Arts. 19 y 20 Ley Federal de Protección de Datos Personales", texto: "Obliga a informar el uso de datos personales y a obtener consentimiento." },
+    extorsion:  { norma: "Art. 390 Código Penal Federal", texto: "Extorsión: obligar a otro a dar, hacer o dejar de hacer algo mediante amenaza." }
+  };
+
+  var DENUNCIA = "Fiscalía General de la República o policía cibernética estatal.";
+
+  var acortadores = ["bit.ly","tinyurl.com","t.co","goo.gl","ow.ly","is.gd","cutt.ly",
+    "shorturl.at","rb.gy","rebrand.ly","tiny.cc","bit.do","t.ly"];
+  var extensionesRaras = ["zip","mov","top","xyz","click","link","gq","tk","ml","cf",
+    "work","rest","buzz","icu","cam","loan"];
+  var marcas = ["whatsapp","facebook","instagram","netflix","amazon","mercadolibre",
+    "bbva","banorte","santander","banamex","paypal","binance","apple","google",
+    "microsoft","uber","didi","telcel","sat","imss","oxxo","spei"];
+  var dominiosOficiales = ["whatsapp.com","facebook.com","instagram.com","netflix.com",
+    "amazon.com","amazon.com.mx","mercadolibre.com","mercadolibre.com.mx",
+    "bbva.mx","banorte.com","santander.com","santander.com.mx","banamex.com",
+    "paypal.com","binance.com","apple.com","google.com","microsoft.com",
+    "uber.com","didi.com","telcel.com","sat.gob.mx","imss.gob.mx","oxxo.com"];
+  var permisosPeligrosos = ["contactos","sms","mensajes","ubicación","ubicacion",
+    "cámara","camara","micrófono","microfono","accesibilidad","administrador",
+    "llamadas","almacenamiento","teclado"];
+  var frasesUrgencia = ["urgente","inmediato","24 horas","48 horas",
+    "última oportunidad","ultima oportunidad","será bloqueada","sera bloqueada",
+    "suspendida","bloqueo","expira","vence hoy","acción requerida","accion requerida"];
+  var frasesPremio = ["ganaste","ganador","premio","sorteo","reclama","felicidades",
+    "bono gratis","dinero gratis","inversión garantizada","inversion garantizada",
+    "gana dinero","duplica tu dinero","cripto","bitcoin gratis"];
+  var frasesDatos = ["contraseña","contrasena","código de verificación",
+    "codigo de verificacion","código sms","nip","tarjeta","cvv","datos bancarios",
+    "cuenta bancaria","transferencia","tarjeta de regalo","gift card"];
+
+  var $ = function (id) { return document.getElementById(id); };
+
+  function contar(texto, lista) {
+    return lista.filter(function (p) { return texto.indexOf(p) !== -1; });
+  }
+
+  function extraerUrls(texto) {
+    var re = /((https?:\/\/)?([a-z0-9-]+\.)+[a-z]{2,}(\/[^\s]*)?)/gi;
+    var m = texto.match(re) || [];
+    return m.filter(function (u) {
+      return u.indexOf(".") !== -1 && u.indexOf("@") === -1 && u.length > 4;
+    });
+  }
+
+  function escapar(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c];
+    });
+  }
+
+  function formatearBytes(b) {
+    if (b < 1024) return b + " B";
+    if (b < 1048576) return (b / 1024).toFixed(1) + " KB";
+    return (b / 1048576).toFixed(2) + " MB";
+  }
+
+  async function sha256(buffer) {
+    var hash = await crypto.subtle.digest("SHA-256", buffer);
+    return Array.prototype.map.call(new Uint8Array(hash), function (b) {
+      return b.toString(16).padStart(2, "0");
+    }).join("");
+  }
+
+  function bloqueLeyes(claves) {
+    if (!claves || !claves.length) return "";
+    var html = '<div class="leyes"><strong>Por qué es ilegal (' + PAIS + '):</strong><ul>';
+    claves.forEach(function (k) {
+      var l = LEYES[k];
+      if (l) html += '<li><b>' + escapar(l.norma) + '</b> — ' + escapar(l.texto) + '</li>';
+    });
+    return html + '</ul></div>';
+  }
+
+  function pintar(contenedor, puntos, hallazgos, recomendacion) {
+    if (puntos > 100) puntos = 100;
+    var nivel, clase;
+    if (puntos >= 50) { nivel = "Riesgo alto"; clase = "alto"; }
+    else if (puntos >= 20) { nivel = "Riesgo medio"; clase = "medio"; }
+    else { nivel = "Riesgo bajo"; clase = "bajo"; }
+
+    if (!hallazgos.length) {
+      hallazgos.push({ clase: "ok", mensaje: "Sin patrones sospechosos conocidos.", leyes: [] });
+    }
+
+    var html = '<div class="score">' +
+      '<span class="badge ' + clase + '">' + nivel + '</span>' +
+      '<span style="color:var(--muted)">Puntaje de riesgo: ' + puntos + '/100</span>' +
+      '</div><ul class="hallazgos">';
+    hallazgos.forEach(function (h) {
+      html += '<li class="' + h.clase + '">' + escapar(h.mensaje) +
+        bloqueLeyes(h.leyes) + '</li>';
+    });
+
+    html += '</ul><div class="recomendacion"><strong>Qué hacer:</strong> ' +
+      escapar(recomendacion) +
+      (puntos >= 20 ? '<br><br><strong>Dónde denunciar:</strong> ' +
+        escapar(DENUNCIA) : '') +
+      '</div>';
+
+    contenedor.innerHTML = html;
+    contenedor.style.display = "block";
+  }
+
+  var entrada = $("entrada"), tipo = $("tipo"), resultado = $("resultado");
+
+  function analizar() {
+    var textoOriginal = entrada.value.trim();
+    if (!textoOriginal) {
+      resultado.style.display = "block";
+      resultado.innerHTML = '<p class="recomendacion">Escribe o pega algo para analizar.</p>';
+      return;
+    }
+    var texto = textoOriginal.toLowerCase();
+    var hallazgos = [];
+    var puntos = 0;
+    function sumar(n, clase, mensaje, leyes) {
+      puntos += n;
+      hallazgos.push({ clase: clase, mensaje: mensaje, leyes: leyes || [] });
+    }
+
+    extraerUrls(textoOriginal).forEach(function (url) {
+      var limpia = url.replace(/^https?:\/\//i, "").toLowerCase();
+      var dominio = limpia.split("/")[0].replace(/^www\./, "");
+
+      if (acortadores.some(function (a) {
+        return dominio === a || dominio.slice(-(a.length + 1)) === "." + a;
+      })) {
+        sumar(25, "aviso", "El enlace usa un acortador (" + dominio +
+          "): oculta el destino real. Expándelo antes de abrirlo.", ["fraude"]);
+      }
+      if (/^\d{1,3}(\.\d{1,3}){3}/.test(dominio)) {
+        sumar(30, "riesgo", "El enlace apunta a una dirección IP en lugar de un dominio: " +
+          "patrón típico de sitios de fraude.", ["fraude", "consumidor"]);
+      }
+      var tld = dominio.split(".").pop();
+      if (extensionesRaras.indexOf(tld) !== -1) {
+        sumar(20, "aviso", "La extensión del dominio (." + tld +
+          ") es poco común en sitios oficiales.", ["consumidor"]);
+      }
+      var esOficial = dominiosOficiales.some(function (d) {
+        return dominio === d || dominio.slice(-(d.length + 1)) === "." + d;
+      });
+      if (!esOficial) {
+        marcas.forEach(function (marca) {
+          if (dominio.indexOf(marca) !== -1) {
+            sumar(25, "riesgo", 'El dominio menciona "' + marca +
+              '" pero no es su sitio oficial: posible imitación.',
+              ["identidad", "fraude"]);
+          }
+        });
+      }
+      if (dominio.indexOf("xn--") !== -1) {
+        sumar(20, "aviso", "El dominio contiene caracteres internacionales que pueden " +
+          "imitar letras latinas.", ["identidad"]);
+      }
+      if (dominio.split("-").length > 3) {
+        sumar(10, "aviso", "El dominio tiene muchos guiones, algo frecuente en sitios falsos.",
+          ["consumidor"]);
+      }
+    });
+
+    if (tipo.value === "app" || tipo.value === "auto") {
+      if (texto.indexOf("apk") !== -1 || texto.indexOf("fuera de la tienda") !== -1 ||
+          texto.indexOf("instala desde") !== -1 || texto.indexOf("descarga directa") !== -1) {
+        sumar(30, "riesgo", "Se pide instalar la app fuera de la tienda oficial: " +
+          "es la señal más fuerte de una app fraudulenta.", ["acceso", "malware"]);
+      }
+      var permisos = contar(texto, permisosPeligrosos);
+      if (permisos.length >= 2) {
+        sumar(20, "aviso", "La app pide permisos sensibles (" + permisos.join(", ") +
+          ") que conviene justificar.", ["datos"]);
+      }
+    }
+
+    var urgencia = contar(texto, frasesUrgencia);
+    if (urgencia.length) {
+      sumar(15, "aviso", "Usa lenguaje de urgencia (" + urgencia.slice(0, 3).join(", ") +
+        "): busca que actúes sin pensar.", ["fraude"]);
+    }
+    var premio = contar(texto, frasesPremio);
+    if (premio.length) {
+      sumar(20, "aviso", "Ofrece premios o dinero fácil (" + premio.slice(0, 3).join(", ") +
+        "): patrón clásico de estafa.", ["fraude", "consumidor"]);
+    }
+    var datos = contar(texto, frasesDatos);
+    if (datos.length) {
+      sumar(25, "riesgo", "Pide datos sensibles (" + datos.slice(0, 3).join(", ") +
+        "). Ninguna entidad seria los pide por mensaje o chat.", ["fraude", "datos"]);
+    }
+    if (texto.indexOf("código de verificación") !== -1 ||
+        texto.indexOf("codigo de verificacion") !== -1) {
+      sumar(20, "riesgo", "Menciona códigos de verificación: si alguien te los pide, " +
+        "quiere entrar a tu cuenta.", ["acceso", "identidad"]);
+    }
+    if (texto.indexOf("amenaza") !== -1 || texto.indexOf("te va a pasar") !== -1 ||
+        texto.indexOf("vamos a publicar") !== -1) {
+      sumar(20, "riesgo", "Contiene amenazas o chantaje: puede tratarse de extorsión.",
+        ["extorsion"]);
+    }
+
+    var recomendacion;
+    if (puntos >= 50) {
+      recomendacion = "No abras el enlace ni instales la app. Bloquea y reporta al remitente. " +
+        "Si ya diste datos, contacta a tu banco de inmediato y cambia tus contraseñas.";
+    } else if (puntos >= 20) {
+      recomendacion = "Hay señales de alerta. Verifica el sitio escribiendo la dirección " +
+        "oficial a mano, no desde el enlace, y no compartas datos personales.";
+    } else {
+      recomendacion = "No se detectaron señales típicas de fraude, pero eso no garantiza " +
+        "que sea seguro. Mantén la cautela con enlaces de remitentes desconocidos.";
+    }
+
+    pintar(resultado, puntos, hallazgos, recomendacion);
+  }
+
+  $("btnAnalizar").addEventListener("click", analizar);
+  $("btnLimpiar").addEventListener("click", function () {
+    entrada.value = "";
+    resultado.innerHTML = "";
+    resultado.style.display = "none";
+    resImg.innerHTML = "";
+    resImg.style.display = "none";
+    resArchivo.innerHTML = "";
+    resArchivo.style.display = "none";
+    entrada.focus();
+  });
+
+  var dropImg = $("dropImg"), inputImg = $("img"), resImg = $("resImg");
+  var MAX_IMG = 10 * 1024 * 1024;
+  var urlImgAnterior = null;
+
+  dropImg.addEventListener("click", function () { inputImg.click(); });
+  dropImg.addEventListener("dragover", function (e) {
+    e.preventDefault(); dropImg.classList.add("activo");
+  });
+  dropImg.addEventListener("dragleave", function () { dropImg.classList.remove("activo"); });
+  dropImg.addEventListener("drop", function (e) {
+    e.preventDefault(); dropImg.classList.remove("activo");
+    if (e.dataTransfer.files.length) leerCaptura(e.dataTransfer.files[0]);
+  });
+  inputImg.addEventListener("change", function (e) {
+    if (e.target.files.length) leerCaptura(e.target.files[0]);
+  });
+
+  function avisoImg(txt) {
+    resImg.style.display = "block";
+    resImg.innerHTML = '<p class="recomendacion">' + escapar(txt) + '</p>';
+  }
+
+  async function leerCaptura(file) {
+    if (!/^image\//.test(file.type)) { avisoImg("El archivo no es una imagen."); return; }
+    if (file.size > MAX_IMG) { avisoImg("La imagen supera los 10 MB. Prueba con una más pequeña."); return; }
+    if (typeof Tesseract === "undefined") {
+      avisoImg("No se pudo cargar el lector de texto. Revisa tu conexión e inténtalo de nuevo.");
+      return;
+    }
+
+    if (urlImgAnterior) URL.revokeObjectURL(urlImgAnterior);
+    var url = URL.createObjectURL(file);
+    urlImgAnterior = url;
+
+    resImg.style.display = "block";
+    resImg.innerHTML =
+      '<div class="vista"><img src="' + url + '" alt="Captura subida">' +
+      '<div class="lado"><p class="recomendacion" id="estadoOcr">Preparando el lector de texto…</p>' +
+      '<div class="barra"><i id="progOcr"></i></div></div></div>';
+
+    try {
+      var r = await Tesseract.recognize(file, "spa", {
+        logger: function (m) {
+          var estado = document.getElementById("estadoOcr");
+          var prog = document.getElementById("progOcr");
+          if (!estado || !prog) return;
+          if (m.status === "recognizing text") {
+            var pct = Math.round((m.progress || 0) * 100);
+            prog.style.width = pct + "%";
+            estado.textContent = "Leyendo el texto de la imagen… " + pct + "%";
+          } else if (m.status === "loading tesseract core" ||
+                     m.status === "loading language traineddata") {
+            estado.textContent = "Descargando el lector de texto (puede tardar un poco)…";
+          }
+        }
+      });
+
+      var texto = (r.data.text || "").trim();
+      if (texto.length < 10) {
+        avisoImg("No se pudo leer texto claro. Prueba con una captura más nítida, recortada o con más contraste.");
+        return;
+      }
+
+      resImg.innerHTML =
+        '<div class="vista"><img src="' + url + '" alt="Captura subida">' +
+        '<div class="lado"><label for="textoOcr">Texto leído (corrígelo si hace falta)</label>' +
+        '<textarea id="textoOcr" style="min-height:150px"></textarea>' +
+        '<div class="row"><button id="btnOcr">Analizar este texto</button>' +
+        '<button class="ghost" id="btnOcrCopia">Copiar al campo principal</button></div></div></div>';
+
+      document.getElementById("textoOcr").value = texto;
+
+      document.getElementById("btnOcr").addEventListener("click", function () {
+        entrada.value = document.getElementById("textoOcr").value;
+        analizar();
+        resultado.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+      document.getElementById("btnOcrCopia").addEventListener("click", function () {
+        entrada.value = document.getElementById("textoOcr").value;
+        entrada.focus();
+        entrada.scrollIntoView({ behavior: "smooth", block: "center" });
+      });
+
+    } catch (err) {
+      avisoImg("No se pudo procesar la imagen. Inténtalo de nuevo con otra captura.");
+    }
+  }
+
+  var drop = $("drop"), inputArchivo = $("archivo"), resArchivo = $("resArchivo");
+  var MAX = 100 * 1024 * 1024;
+
+  drop.addEventListener("click", function () { inputArchivo.click(); });
+  drop.addEventListener("dragover", function (e) {
+    e.preventDefault(); drop.classList.add("activo");
+  });
+  drop.addEventListener("dragleave", function () { drop.classList.remove("activo"); });
+  drop.addEventListener("drop", function (e) {
+    e.preventDefault(); drop.classList.remove("activo");
+    if (e.dataTransfer.files.length) procesar(e.dataTransfer.files[0]);
+  });
+  inputArchivo.addEventListener("change", function (e) {
+    if (e.target.files.length) procesar(e.target.files[0]);
+  });
+
+  function avisoArchivo(txt) {
+    resArchivo.style.display = "block";
+    resArchivo.innerHTML = '<p class="recomendacion">' + escapar(txt) + '</p>';
+  }
+
+  async function procesar(file) {
+    if (file.size > MAX) {
+      avisoArchivo("El archivo supera los 100 MB. Prueba con uno más pequeño.");
+      return;
+    }
+    resArchivo.style.display = "block";
+    resArchivo.innerHTML = '<p class="recomendacion">Analizando ' + escapar(file.name) + '…</p>';
+
+    try {
+      var buffer = await file.arrayBuffer();
+      var hash = await sha256(buffer);
+      var nombre = file.name.toLowerCase();
+      var esZip = /\.(apk|zip|jar|xapk)/.test(nombre);
+
+      var hallazgos = [];
+      var puntos = 0;
+      function sumar(n, clase, msg, leyes) {
+        puntos += n;
+        hallazgos.push({ clase: clase, mensaje: msg, leyes: leyes || [] });
+      }
+
+      var datos = '<div class="datos">' +
+        '<b>Archivo:</b> ' + escapar(file.name) + '<br>' +
+        '<b>Tamaño:</b> ' + formatearBytes(file.size) + '<br>' +
+        '<b>SHA-256:</b> ' + hash + '</div>';
+
+      var ext = nombre.split(".").pop();
+      if (["exe","scr","bat","cmd","vbs","msi","ps1"].indexOf(ext) !== -1) {
+        sumar(35, "riesgo", "La extensión ." + ext + " puede ejecutar código en tu equipo. " +
+          "No lo abras si no esperabas recibirlo.", ["malware"]);
+      }
+      if (/\.(apk|pdf|jpg|png|docx?)\.(exe|scr|bat|vbs|js)/.test(nombre)) {
+        sumar(35, "riesgo", "El nombre tiene doble extensión: truco clásico para ocultar " +
+          "un ejecutable como si fuera otro tipo de archivo.", ["malware", "fraude"]);
+      }
+
+      if (esZip && typeof JSZip !== "undefined") {
+        var zip = await JSZip.loadAsync(buffer);
+        var archivos = Object.keys(zip.files).filter(function (f) {
+          return !zip.files[f].dir;
+        });
+
+        datos += '<div class="datos"><b>Archivos internos:</b> ' + archivos.length +
+          '<br><b>Muestra:</b> ' + escapar(archivos.slice(0, 10).join(", ")) +
+          (archivos.length > 10 ? "…" : "") + '</div>';
+
+        var tieneManifest = archivos.indexOf("AndroidManifest.xml") !== -1;
+        var tieneDex = archivos.some(function (f) { return /^classes\d*\.dex/.test(f); });
+        var tieneFirma = archivos.some(function (f) {
+          return /^META-INF\/.+\.(RSA|DSA|EC)/i.test(f);
+        });
+        var dexEnAssets = archivos.filter(function (f) {
+          return /^assets\/.*\.(dex|jar|apk)/i.test(f);
+        });
+        var dexEnLib = archivos.filter(function (f) {
+          return /^lib\/.*\.(dex|apk)/i.test(f);
+        });
+
+        if (nombre.endsWith(".apk")) {
+          if (!tieneManifest) sumar(30, "riesgo",
+            "No se encontró AndroidManifest.xml: el APK está dañado o fue manipulado.",
+            ["malware"]);
+          if (!tieneDex) sumar(25, "riesgo",
+            "No contiene código DEX (classes.dex). Un APK normal siempre lo tiene.",
+            ["malware"]);
+          if (!tieneFirma) sumar(30, "riesgo",
+            "No se encontró firma digital en META-INF. Los APK oficiales siempre están firmados.",
+            ["malware", "identidad"]);
+                   if (dexEnAssets.length) sumar(20, "aviso",
+            "Hay código empaquetado dentro de assets: técnica usada para esconder código.",
+            ["malware"]);
+          if (dexEnLib.length) sumar(25, "riesgo",
+            "Hay archivos DEX/APK dentro de lib/: patrón típico de apps reempaquetadas.",
+            ["malware", "acceso"]);
+        }
+
+        var revisar = archivos.filter(function (f) {
+          return /\.(js|html|htm|txt|json|xml|sh|php)/i.test(f);
+        }).slice(0, 5);
+
+        for (var i = 0; i < revisar.length; i++) {
+          try {
+            var c = (await zip.files[revisar[i]].async("string")).toLowerCase();
+            if (c.indexOf("eval(") !== -1 || c.indexOf("atob(") !== -1 ||
+                c.indexOf("fromcharcode") !== -1) {
+              sumar(20, "aviso", "El archivo " + revisar[i] +
+                " contiene código ofuscado (eval/atob/fromCharCode).", ["malware"]);
+            }
+            if (c.indexOf("http://") !== -1) {
+              sumar(10, "aviso", "El archivo " + revisar[i] +
+                " incluye enlaces sin cifrar (http://).", ["datos"]);
+            }
+            if (c.indexOf("password") !== -1 || c.indexOf("contraseña") !== -1) {
+              sumar(15, "aviso", "El archivo " + revisar[i] +
+                " menciona contraseñas: revisa qué hace con ellas.", ["datos", "fraude"]);
+            }
+          } catch (err) { /* archivo binario o ilegible: se ignora */ }
+        }
+      }
+
+      if (!hallazgos.length) {
+        sumar(0, "ok", "No se detectaron señales estructurales de manipulación. " +
+          "Esto no certifica que el archivo sea seguro.", []);
+      }
+
+      var recomendacion;
+      if (puntos >= 50) {
+        recomendacion = "No instales ni abras este archivo. Elimínalo y, si llegó por " +
+          "mensaje, reporta al remitente.";
+      } else if (puntos >= 20) {
+        recomendacion = "Hay señales de alerta. Si no esperabas este archivo, no lo abras. " +
+          "Si lo necesitas, verifica el SHA-256 con el sitio oficial del desarrollador.";
+      } else {
+        recomendacion = "No se detectaron señales típicas de manipulación. Verifica siempre " +
+          "que el archivo venga de una fuente oficial.";
+      }
+
+      resArchivo.innerHTML = datos;
+      var cont = document.createElement("div");
+      resArchivo.appendChild(cont);
+      pintar(cont, puntos, hallazgos, recomendacion);
+
+    } catch (err) {
+      avisoArchivo("No se pudo leer el archivo. Puede estar dañado o protegido con contraseña.");
+    }
+  }
+
+})();
+</script>
+</body>
+</html>
